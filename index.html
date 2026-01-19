@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Estudos PM-MA | Study Planner Pro</title>
+    
+    <meta name="theme-color" content="#6366f1">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --primary: #6366f1;
+            --accent: #10b981;
+            --text: #f8fafc;
+            --text-dim: #94a3b8;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(12px);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            z-index: 100;
+        }
+
+        .logo { font-weight: 800; font-size: 1.2rem; background: linear-gradient(90deg, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        #main-container { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+        aside {
+            width: 320px;
+            background: rgba(15, 23, 42, 0.9);
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+            border-right: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.3s ease;
+            overflow-y: auto;
+        }
+
+        /* Responsividade para Modo Foco */
+        .sidebar-hidden aside { transform: translateX(-100%); position: absolute; height: 100%; z-index: 50; }
+
+        .card { background: var(--card); border-radius: 16px; padding: 1.2rem; border: 1px solid rgba(255,255,255,0.05); }
+
+        .week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+        .day-btn { background: #334155; padding: 8px 0; border-radius: 8px; text-align: center; font-size: 0.7rem; cursor: pointer; transition: 0.2s; font-weight: 600; color: var(--text-dim); }
+        .day-btn.active { background: var(--primary); color: white; box-shadow: 0 0 15px rgba(99, 102, 241, 0.3); }
+
+        .subject-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(255,255,255,0.05);
+            padding: 12px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            border: 1px solid transparent;
+        }
+        .subject-item.active { border-color: var(--primary); background: rgba(99, 102, 241, 0.1); }
+        .subject-item:hover { background: rgba(255,255,255,0.08); }
+
+        main { flex: 1; background: #020617; overflow: auto; display: flex; flex-direction: column; align-items: center; position: relative; }
+
+        /* Barra de Ferramentas de Estudo */
+        .floating-tools {
+            position: fixed;
+            bottom: 1.5rem;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(30, 41, 59, 0.95);
+            backdrop-filter: blur(15px);
+            padding: 12px 20px;
+            border-radius: 50px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 1000;
+        }
+
+        .tool-btn { background: transparent; border: none; color: white; cursor: pointer; padding: 6px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+
+        canvas { margin: 2rem 0; max-width: 98%; border-radius: 4px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+
+        /* Estilo dos Marcadores */
+        .color-circle { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3); cursor: pointer; transition: 0.2s; }
+        .color-circle.active { border-color: white; transform: scale(1.2); box-shadow: 0 0 10px rgba(255,255,255,0.2); }
+
+        .size-btn { background: rgba(255,255,255,0.08); border: none; color: var(--text-dim); padding: 5px 10px; border-radius: 6px; font-size: 0.7rem; cursor: pointer; font-weight: 600; }
+        .size-btn.active { background: var(--primary); color: white; }
+
+        button.action-btn { width: 100%; padding: 12px; border-radius: 12px; border: none; font-family: inherit; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; }
+        button.action-btn:active { transform: scale(0.98); }
+
+        .backup-section { display: flex; gap: 8px; margin-top: 10px; }
+        .backup-btn { flex: 1; background: rgba(255,255,255,0.03); color: var(--text-dim); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.05); font-size: 0.65rem; cursor: pointer; font-weight: 600; text-align: center; }
+
+        .loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); display: none; flex-direction: column; gap: 15px; align-items: center; justify-content: center; z-index: 2000; }
+        .spinner { width: 40px; height: 40px; border: 4px solid rgba(255,255,255,0.1); border-top-color: var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body id="body">
+
+<div id="loading" class="loading-overlay">
+    <div class="spinner"></div>
+    <span style="font-weight: 600; letter-spacing: 1px;">CARREGANDO MATERIAL...</span>
+</div>
+
+<header>
+    <div class="logo">STUDY PLANNER PRO</div>
+    <div style="display: flex; gap: 15px; align-items: center;">
+        <div class="focus-toggle" onclick="toggleFocus()" style="background:var(--card); color:var(--text-dim); padding:6px 14px; border-radius:8px; font-size:0.7rem; cursor:pointer; font-weight: 800; border: 1px solid rgba(255,255,255,0.1);">MODO FOCO</div>
+        <div id="clock" style="font-weight: 600; color: var(--text-dim); font-variant-numeric: tabular-nums; min-width: 60px;">00:00</div>
+    </div>
+</header>
+
+<div id="main-container">
+    <aside id="sidebar">
+        <div class="card">
+            <span style="font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; font-weight: 800; letter-spacing: 0.5px;">Cronograma Semanal</span>
+            <div class="week-grid">
+                <div class="day-btn active" onclick="setDay('Mon', this)">S</div>
+                <div class="day-btn" onclick="setDay('Tue', this)">T</div>
+                <div class="day-btn" onclick="setDay('Wed', this)">Q</div>
+                <div class="day-btn" onclick="setDay('Thu', this)">Q</div>
+                <div class="day-btn" onclick="setDay('Fri', this)">S</div>
+                <div class="day-btn" onclick="setDay('Sat', this)">S</div>
+                <div class="day-btn" onclick="setDay('Sun', this)">D</div>
+            </div>
+            
+            <h3 id="day-title" style="margin: 20px 0 15px 0; font-size: 1.1rem;">Segunda-feira</h3>
+            <div id="subject-list-container"></div>
+            <button class="action-btn" style="background: var(--primary); color: white; margin-top: 10px;" onclick="addSubject()">+ Nova Matéria</button>
+        </div>
+
+        <div class="card" id="file-card" style="display:none">
+            <span id="active-subject-name" style="font-size:0.7rem; color:var(--primary); font-weight:800; display:block; margin-bottom:8px; text-transform: uppercase;"></span>
+            <div style="display: flex; gap: 8px;">
+                <button class="action-btn" style="background: rgba(255,255,255,0.08); color: white; flex: 1; font-size: 0.8rem;" onclick="document.getElementById('pdf-input').click()">📁 Carregar PDF</button>
+                <button class="action-btn" style="background: rgba(239, 68, 68, 0.15); color: var(--danger); width: 45px;" onclick="removePDF()">🗑️</button>
+            </div>
+            <input type="file" id="pdf-input" style="display:none" accept="application/pdf">
+        </div>
+
+        <div class="card">
+            <span style="font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase; font-weight: 800;">Segurança de Dados</span>
+            <div class="backup-section">
+                <div class="backup-btn" onclick="exportBackup()">📤 Exportar Progresso</div>
+                <div class="backup-btn" onclick="document.getElementById('import-input').click()">📥 Importar</div>
+            </div>
+            <input type="file" id="import-input" style="display:none" accept=".json" onchange="importBackup(this)">
+        </div>
+    </aside>
+
+    <main id="viewport">
+        <div id="welcome-msg" style="margin-top: 100px; text-align: center; color: var(--text-dim); max-width: 350px; padding: 20px; line-height: 1.6;">
+            <div style="font-size: 3rem; margin-bottom: 10px;">🛡️</div>
+            <h2 style="color: white; margin-bottom: 10px;">QAP, Guerreiro!</h2>
+            <p style="font-size: 0.9rem;">Selecione uma matéria na barra lateral para abrir sua <b>pasta de estudos</b>.</p>
+        </div>
+
+        <div class="floating-tools" id="tools" style="display:none">
+            <div style="display: flex; gap: 5px; border-right: 1px solid rgba(255,255,255,0.1); padding-right: 12px; align-items: center;">
+                <button class="tool-btn" onclick="changePage(-1)">◀</button>
+                <span id="page-count" style="font-size: 0.8rem; font-weight: 800; min-width: 45px; text-align: center;">1/1</span>
+                <button class="tool-btn" onclick="changePage(1)">▶</button>
+            </div>
+
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <div class="color-circle active" onclick="setHL('#fde047', this)" style="background: #fde047;"></div>
+                <div class="color-circle" onclick="setHL('#4ade80', this)" style="background: #4ade80;"></div>
+                <div class="color-circle" onclick="setHL('#ef4444', this)" style="background: #ef4444;"></div>
+            </div>
+
+            <div style="display: flex; gap: 5px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,0.1);">
+                <button class="size-btn" id="size-thin" onclick="setBrush(8, this)">Fino</button>
+                <button class="size-btn active" id="size-thick" onclick="setBrush(22, this)">Grifar</button>
+            </div>
+            
+            <button class="tool-btn" onclick="clearCanvas()" title="Limpar marcações da página">🧹</button>
+        </div>
+        
+        <div style="position: relative; display: none;" id="render-area">
+            <canvas id="pdf-canvas"></canvas>
+            <canvas id="draw-canvas" style="position: absolute; left: 0; top: 0; opacity: 0.65; cursor: crosshair;"></canvas>
+        </div>
+    </main>
+</div>
+
+<script>
+    const pdfjs = window['pdfjs-dist/build/pdf'];
+    pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+
+    // SISTEMA DE BANCO DE DADOS INDEXEDDB
+    let db;
+    const dbReq = indexedDB.open("PMMA_StudyVault", 1);
+    dbReq.onupgradeneeded = e => {
+        db = e.target.result;
+        db.createObjectStore("pdfs");
+    };
+    dbReq.onsuccess = e => db = e.target.result;
+
+    function savePDFToVault(sub, blob) {
+        const tx = db.transaction("pdfs", "readwrite");
+        tx.objectStore("pdfs").put(blob, sub);
+    }
+
+    function deletePDFFromVault(sub) {
+        const tx = db.transaction("pdfs", "readwrite");
+        tx.objectStore("pdfs").delete(sub);
+    }
+
+    function getPDFFromVault(sub) {
+        return new Promise(res => {
+            const tx = db.transaction("pdfs", "readonly");
+            const req = tx.objectStore("pdfs").get(sub);
+            req.onsuccess = () => res(req.result);
+        });
+    }
+
+    // GESTÃO DE ESTADO
+    let appState = JSON.parse(localStorage.getItem('study_planner_pmma_v1')) || {
+        subjects: ["Português", "Direito Constitucional", "Matemática", "Estatuto PMMA"],
+        schedule: { "Mon": ["Português"] },
+        subjectData: {} 
+    };
+
+    let curDay = "Mon", activeSub = null, pdfDoc = null, pNum = 1, drawing = false;
+    let hlColor = '#fde047', lineWidth = 22;
+
+    const cPdf = document.getElementById('pdf-canvas'), ctxP = cPdf.getContext('2d');
+    const cDraw = document.getElementById('draw-canvas'), ctxD = cDraw.getContext('2d');
+
+    function init() {
+        updateTime(); setInterval(updateTime, 1000);
+        setDay('Mon', document.querySelector('.day-btn'));
+    }
+
+    function updateTime() { 
+        document.getElementById('clock').textContent = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}); 
+    }
+
+    function toggleFocus() { document.getElementById('body').classList.toggle('sidebar-hidden'); }
+
+    function saveState() { 
+        localStorage.setItem('study_planner_pmma_v1', JSON.stringify(appState)); 
+    }
+
+    function renderSubjects() {
+        const container = document.getElementById('subject-list-container');
+        container.innerHTML = '';
+        const daySubs = appState.schedule[curDay] || [];
+        daySubs.forEach((sub, idx) => {
+            const div = document.createElement('div');
+            div.className = `subject-item ${activeSub === sub ? 'active' : ''}`;
+            div.onclick = () => selectSubject(sub);
+            div.innerHTML = `
+                <span style="font-weight:600; font-size:0.9rem;">${sub}</span>
+                <button onclick="event.stopPropagation(); removeFromDay(${idx})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-size:1.2rem;">&times;</button>
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    async function selectSubject(name) {
+        activeSub = name;
+        document.getElementById('active-subject-name').textContent = `Pasta Aberta: ${name}`;
+        document.getElementById('file-card').style.display = 'block';
+        document.getElementById('welcome-msg').style.display = 'none';
+        renderSubjects();
+
+        const blob = await getPDFFromVault(name);
+        if(blob) {
+            loadPDF(blob);
+        } else {
+            document.getElementById('render-area').style.display = 'none';
+            document.getElementById('tools').style.display = 'none';
+        }
+    }
+
+    function loadPDF(data) {
+        document.getElementById('loading').style.display = 'flex';
+        pdfjs.getDocument(data).promise.then(res => {
+            pdfDoc = res;
+            pNum = (appState.subjectData[activeSub] && appState.subjectData[activeSub].lastPage) || 1;
+            document.getElementById('tools').style.display = 'flex';
+            document.getElementById('render-area').style.display = 'block';
+            renderPage(pNum);
+            document.getElementById('loading').style.display = 'none';
+        }).catch(err => {
+            document.getElementById('loading').style.display = 'none';
+            alert("Erro ao carregar PDF. Tente carregar o arquivo novamente.");
+        });
+    }
+
+    function renderPage(n) {
+        pdfDoc.getPage(n).then(pg => {
+            const vp = pg.getViewport({scale: window.innerWidth < 800 ? 1.0 : 1.5});
+            cPdf.height = cDraw.height = vp.height; 
+            cPdf.width = cDraw.width = vp.width;
+            pg.render({canvasContext: ctxP, viewport: vp});
+            document.getElementById('page-count').textContent = `${n}/${pdfDoc.numPages}`;
+            
+            if(!appState.subjectData[activeSub]) appState.subjectData[activeSub] = {};
+            appState.subjectData[activeSub].lastPage = n;
+            saveState();
+        });
+    }
+
+    document.getElementById('pdf-input').onchange = e => {
+        const file = e.target.files[0];
+        if(!file) return;
+        const reader = new FileReader();
+        reader.onload = function() {
+            savePDFToVault(activeSub, this.result);
+            loadPDF(this.result);
+        };
+        reader.readAsArrayBuffer(file);
+    };
+
+    // LOGICA DE DESENHO
+    function setHL(color, btn) {
+        hlColor = color;
+        document.querySelectorAll('.color-circle').forEach(c => c.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function setBrush(size, btn) {
+        lineWidth = size;
+        document.querySelectorAll('.size-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+    }
+
+    function clearCanvas() { ctxD.clearRect(0, 0, cDraw.width, cDraw.height); }
+
+    function changePage(d) {
+        if(!pdfDoc || pNum+d < 1 || pNum+d > pdfDoc.numPages) return;
+        pNum += d; clearCanvas(); renderPage(pNum);
+    }
+
+    // BACKUP
+    function exportBackup() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState));
+        const dlAnchor = document.createElement('a');
+        dlAnchor.setAttribute("href", dataStr);
+        dlAnchor.setAttribute("download", `backup_pmma_${new Date().toLocaleDateString()}.json`);
+        dlAnchor.click();
+        dlAnchor.remove();
+    }
+
+    function importBackup(input) {
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = e => {
+            try {
+                appState = JSON.parse(e.target.result);
+                saveState();
+                location.reload();
+            } catch(err) { alert("Backup inválido."); }
+        };
+        reader.readAsText(file);
+    }
+
+    // CRONOGRAMA
+    function setDay(d, btn) {
+        curDay = d;
+        document.querySelectorAll('.day-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const dMap = {"Mon":"Segunda","Tue":"Terça","Wed":"Quarta","Thu":"Quinta","Fri":"Sexta","Sat":"Sábado","Sun":"Domingo"};
+        document.getElementById('day-title').textContent = dMap[d] + "-feira";
+        renderSubjects();
+    }
+
+    function addSubject() {
+        const n = prompt("Nome da nova matéria:");
+        if(n) {
+            if(!appState.subjects.includes(n)) appState.subjects.push(n);
+            if(!appState.schedule[curDay]) appState.schedule[curDay] = [];
+            appState.schedule[curDay].push(n);
+            saveState(); renderSubjects();
+        }
+    }
+
+    function removeFromDay(idx) {
+        appState.schedule[curDay].splice(idx, 1);
+        saveState(); renderSubjects();
+    }
+
+    async function removePDF() {
+        if(confirm("Deseja apagar o arquivo PDF desta pasta para liberar espaço?")) {
+            deletePDFFromVault(activeSub);
+            pdfDoc = null;
+            document.getElementById('render-area').style.display = 'none';
+            document.getElementById('tools').style.display = 'none';
+            alert("Arquivo removido.");
+        }
+    }
+
+    // COORDENADAS E TOUCH
+    const getCoords = e => {
+        const r = cDraw.getBoundingClientRect();
+        const cx = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+        const cy = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+        return [cx - r.left, cy - r.top];
+    };
+
+    cDraw.onmousedown = cDraw.ontouchstart = e => {
+        if(!pdfDoc) return;
+        drawing = true;
+        ctxD.beginPath();
+        ctxD.lineWidth = lineWidth;
+        ctxD.lineCap = 'round';
+        ctxD.strokeStyle = hlColor;
+        const [x, y] = getCoords(e);
+        ctxD.moveTo(x, y);
+    };
+
+    cDraw.onmousemove = cDraw.ontouchmove = e => {
+        if(!drawing) return;
+        const [x, y] = getCoords(e);
+        ctxD.lineTo(x, y);
+        ctxD.stroke();
+        if(e.touches) e.preventDefault();
+    };
+
+    window.onmouseup = window.ontouchend = () => drawing = false;
+
+    init();
+</script>
+</body>
+</html>
